@@ -101,11 +101,13 @@ axe的ioc(依赖注入)功能由BeanHelper实现，所有的注入实例也可�
 
 ##BeanHelper
 可以对全局的ioc托管实例进行获取和操作  
-| 方法        | 返回值               | 描述                      |  
-| ----------- |:--------------------:| -------------------------:|  
-| getBeanMap  | Map<Class<?>,Object> | 获取所有托管中的Bean实例  |  
-| getBean     | T                    | 见注释                    |  
-| setBean     |                      | 添加实例给BeanHelpler管理 |  
+
+| 方法        | 返回值               | 描述                      |
+| ----------- |:--------------------:| -------------------------:|
+| getBeanMap  | Map<Class<?>,Object> | 获取所有托管中的Bean实例  |
+| getBean     | T                    | 见注释                    |
+| setBean     |                      | 添加实例给BeanHelpler管理 |
+
 >注.返回类型根据方法传入的参数类型来匹配。可以获取的Bean类型包括@Controller、@Component、@Service、@Dao
 注解标注的类，注意@Dao是接口注解并且在框架启动阶段，@Dao注解的实例并不能从BeanHelper中获取到，需要等待框架启动完成才可获取到。
 
