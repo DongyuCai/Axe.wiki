@@ -114,7 +114,8 @@ axe的ioc(依赖注入)功能由BeanHelper实现，所有的注入实例也可�
 
 ##MVC在axe中长什么样
 axe推荐的风格是前后端分离，也就是view是前台的事情，后台服务只提供数据，只负责MVC中的Model和Controller。
-但是axe也支持完整的MVC，View层可以通过在Controller中返回的结果类型(View.class)来跳转，View.class对象的实例包含一个地址字符串，如果字符串以"/"开头，则表示sendRedirect浏览器端跳转，否则表示forward服务端跳转，同时支持携带参数给jsp页面。
+但是axe也支持完整的MVC，View层可以通过在Controller中返回的结果类型(View.class)来跳转，View.class对象的实例包含一个地址字符串，
+如果字符串以"/"开头，则表示sendRedirect浏览器端跳转，否则表示forward服务端跳转，同时支持携带参数给jsp页面。
 ```java
 @Controller(basePath = "test")
 public class TestController {
@@ -233,7 +234,8 @@ public class TestController {
 ####有顺序的Filter链
 过滤器有顺序，框架启动后每个action上都有一个过滤器列表。
 ####FuckOff
-上面说可以通过setNotMapping来排除不需要过滤的url(从需要过滤的url集合中)，这适合需要排除的url不止一个的情况。我们也可以在Controller的方法上直接使用@FilterFuckOff来排除指定的Filter，在有些场景下更方便。
+上面说可以通过setNotMapping来排除不需要过滤的url(从需要过滤的url集合中)，这适合需要排除的url不止一个的情况。
+我们也可以在Controller的方法上直接使用@FilterFuckOff来排除指定的Filter，在有些场景下更方便。
 
 ##Interceptor
 拦截器需要指定在Controller或者Controller方法上，才会工作。
@@ -247,35 +249,108 @@ public class TestController {
 ##Service
 Service在大部分情况下都与Component一样，但是@Tns事务控制只在@Service下有效。
 
-##Table
+##Table Eentity
 ####Table自建
 可以配置参数jdbc.auto_create_table来自动创建表结构。如果表结构已经存在则不会创建，即便字段有变化，需先要手动删除表。
 axe只会创建带有@Table注解的Entity表结构，并且可以指定数据库多个。
 
 ####主键、联合主键
+@Id注解标注的字段表示主键，联合主键很简单，多个字段都加上@Id注解即可。
 
 ####如果不需要持久化的方式
+实体类的字段会被持久化，必须有对应的set、get方法，而且命名要符合规范。因此，不希望被持久化的字段，只要去掉set、get方法即可。
+去掉set方法不被保存，去掉get方法不会查询。
+
 ####用@ColumnDefine来自定义表字段
+axe对于字段的定义性注解较少，如果希望自定义字段的类型、长度、必填等等特殊情况，那么可以直接使用@ColumnDefine来写表字段的sql语句。
+```java
+@Table("Test")
+public class TestTable {
+
+    @Id
+	private long id;
+	@ColumnDefine("char(100) NOT NULL UNIQUE")
+	private String name;
+	
+	private int status;
+	
+	public long getId() {
+		return id;
+	}
+	public void setId(long id) {
+		this.id = id;
+	}
+	public String getName() {
+		return name;
+	}
+	public void setName(String name) {
+		this.name = name;
+	}
+	public int _getStatus() {
+		return status;
+	}
+	public void _setStatus(int status) {
+		this.status = status;
+	}
+}
+```
+我们注意到，字段名是不许自定义的，这点需要注意。
 
 ##Dao
+凡是被@Dao注解标注的接口，axe都会识别为dao层入口，框架会自动实现接口中带@SQL注解的方法，以供实例注入到service或component后调用。
+Dao除了需要@Dao注解外，还可以选择性的继承BaseRepository接口，BaseRepository提供了针对Entity对象的增删改查方法，但需要注意，
+使用这个接口内的方法，要求Entity类必须有@Id标注的字段，也就是必须有主键。
 
 ##Sql and Entity
+Entity可以没有@Table注解，这种情况下，必须类名与表名能够符合规范可以转换，如TableA对应table_a表。如果有@Table注解，则不需要这种默认关系。
+Sql语句支持表名、字段名用类名、类字段来代替书写，类似HQL。SQL中的占位符可以使用?，也可以使用?加数字，前者默认使用方法参数顺序，
+后者可以用数字指定占位符对应方法参数中的第几个参数。
+```java
+@Dao
+public interface TestDao extends BaseRepository{
+	
+	//占位符?取值顺序按照方法参数的顺序挨个取
+	@Sql("select * from TestTable where id = ? and name = ?")
+	public TestTable getOne(long id,name);
+
+	@Sql("select * from TestTable")
+	public List<TestTable> getAll();
+	
+	@Sql("select * from TestTable where name like '%test%'")
+	public Page<TestTable> page();
+	
+	@Sql("select * from Export")
+	public List<Export> getAllExport();
+	
+	//占位符指定好了取方法参数的第一个参数。
+	@Sql("select * from Export where name like ?1")
+	public Page<Export> pagingExport(String name,PageConfig pageConfig);
+}
+```
 
 ##Transaction Tns
+axe的事务，如果出现迭代调用开启事务，只会在最外层打开，并且当回到最外层后提交，内层的打开事务与提交事务会被忽略。
+另外，如果多数据源情况下，事务会集体打开，集体提交，但是如果存在异常的情况，如果是业务代码异常，则事务集体回滚，
+如果是第二或者第三个事务在提交时发生异常，则第一个事务已经提交无法回滚，会被记录在日志中。
 
-##事务传播
 
-##DataSourceFactory
+##BaseDataSource 和 @DataSource
+实现自定义的数据源，需要作两件事，第一要实现BaseDataSource接口，第二要加上@DataSource注解，后者是为多数据源作名字的区分，当然如果只有一个，也无所谓了但是注解也是要加的。
 
 ##Proxy
+框架的代理接口，需要自我实现代理切面的，需要实现此接口。
 
 ##/axe
+框架启动成功，可以访问此地址来管理框架系统配置。
 
 ##Sign In
+如果/axe中打开了需要登录和设置了密码，那么就需要账号登录才能继续访问/axe管理面板了。
 
 ##Email
+在/axe的配置页面中，有一向是Email项，如果填写了，则会收到系统的错误和异常的通知邮件。
 
 ##Release Resources
+如果配置选择了此项，那么会丢失一部分框架启动时候初始化到内存中的数据，对系统的正常运行没有影响，反而更节省内存，只是失去了一些框架级的快捷功能。
 
 ##Aspect Proxy
 ####begin
